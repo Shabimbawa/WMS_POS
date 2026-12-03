@@ -7,7 +7,8 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { ErrorNotificationPopup } from "../../../common/items/notification/errror-notif";
 import { confirmNegativeInventory, isNegativeInventoryError } from "./negative-inventory";
-import { useCreateShipment, useOpenContainerNumbers, useProductCategories, useShippingCompanies, useSuppliers, useUpdateShipment } from "../../../queries/useHooks";
+import { useCreateShipment, useOpenContainerNumbers, useProductCategories, useShippingCompanies, useSuppliers, useUpdateShipment, useUpdateShippingCompany } from "../../../queries/useHooks";
+import { CreateShippingCompanyButton } from "../shipping-company/create-shipping-company-button";
 import type { OpenContainerNumber, ShipmentRow } from "../../../queries/types";
 import { fmtInt, fmtMoney, fmtProduct } from "../type-format/format";
 import type { DraftContainer, DraftItem } from "./create-shipment-table";
@@ -145,6 +146,29 @@ export default function CreateShipmentPage({ kind = "INTERNATIONAL" }: { kind?: 
     // Not trimmed while typing, or a space can't be typed between the prefix
     // and the digits. The server trims the ends on save.
     updateContainer(containerKey, { container_no: containerNo, ...(companyId ? { shipping_company_id: companyId } : {}) });
+  };
+
+  // ---- unknown container prefixes ----
+  // A number no company code matches offers to add its owner prefix
+  // (ISO 6346: three letters + U, e.g. EYCU) to the picked company, or to a
+  // new company, so later numbers are detected.
+  const updateShippingCompany = useUpdateShippingCompany();
+  const unknownPrefix = (containerNo: string | null) =>
+    companyForNumber(containerNo ?? "") ? undefined : normalizeNo(containerNo).match(/^[A-Z]{3}U/)?.[0];
+  /** Sets the company on this card and on any card with the same prefix and no company yet. */
+  const assignPrefix = (containerKey: string, prefix: string, companyId: string) => setContainers((current) => current.map((c) =>
+    c.key === containerKey || (!c.shipping_company_id && normalizeNo(c.container_no).startsWith(prefix)) ? { ...c, shipping_company_id: companyId } : c));
+  const addPrefixToCompany = async (containerKey: string, prefix: string, companyId: string) => {
+    const company = shippingCompanies.find((c) => c.id === companyId);
+    if (!company) return;
+    const codes = company.codes?.length ? company.codes : company.code ? [company.code] : [];
+    try {
+      await updateShippingCompany.mutateAsync({ id: companyId, input: { codes: [...codes, prefix] } });
+      msg.success(t("{code} added to {company}", { code: prefix, company: company.name }));
+      assignPrefix(containerKey, prefix, companyId);
+    } catch (e) {
+      showError(e, "Could not add the code");
+    }
   };
 
   // ---- quick setup (new shipments only) ----
@@ -301,7 +325,15 @@ export default function CreateShipmentPage({ kind = "INTERNATIONAL" }: { kind?: 
           : <Popconfirm title={t("Replace this container's products?")} description={t("Its rows are replaced with container {index}'s.", { index })} okText={t("Replace")} onConfirm={() => copyItemsFrom(previous, container)}><Button type="text" icon={<CopyOutlined />}>{t("Same products as container {index}", { index })}</Button></Popconfirm>)}<Popconfirm title={t("Remove this container?")} description={t("Its product rows are removed with it.")} okText={t("Remove")} okButtonProps={{ danger: true }} onConfirm={() => setContainers((current) => current.filter((item) => item.key !== container.key))}><Button type="text" danger icon={<DeleteOutlined />}>{t("Remove")}</Button></Popconfirm></Flex>}>
           <div className="shipment-container-fields">
             <label><span className="shipment-required-label">{t("Container no.")}</span><Input ref={(input) => { if (input) numberRefs.current.set(container.key, input); else numberRefs.current.delete(container.key); }} onPressEnter={() => pickerRefs.current.get(container.key)?.focus()} status={!container.container_no?.trim() || duplicateOf.has(container.key) || onOtherShipment.has(container.key) ? "error" : undefined} value={container.container_no ?? ""} placeholder={t("Enter container number")} style={{ fontFamily: "var(--mono)", textTransform: "uppercase" }} onChange={(event) => detectShippingCompany(container.key, event.target.value.toUpperCase())} />{duplicateOf.has(container.key) && <Typography.Text type="danger" style={{ fontSize: 12 }}>{t("Same number as container {index}", { index: duplicateOf.get(container.key)! })}</Typography.Text>}{onOtherShipment.has(container.key) && <Typography.Text type="danger" style={{ fontSize: 12 }}>{t("Already on an active shipment: {supplier}, list received {date}", { supplier: onOtherShipment.get(container.key)!.supplier, date: dayjs(onOtherShipment.get(container.key)!.date_list_received).format("MMMM DD, YYYY") })}</Typography.Text>}</label>
-            <label><span>{t("Shipping company")}</span><Select value={container.shipping_company_id || undefined} showSearch optionFilterProp="label" placeholder={t("Select shipping company")} loading={loadingShipping} options={shippingOptions} onChange={(value) => updateContainer(container.key, { shipping_company_id: value })} /></label>
+            <label><span>{t("Shipping company")}</span><Select value={container.shipping_company_id || undefined} showSearch optionFilterProp="label" placeholder={t("Select shipping company")} loading={loadingShipping} options={shippingOptions} onChange={(value) => updateContainer(container.key, { shipping_company_id: value })} />{(() => {
+              const prefix = unknownPrefix(container.container_no);
+              if (!prefix) return null;
+              const picked = shippingCompanies.find((c) => c.id === container.shipping_company_id);
+              return <Flex gap={12} wrap style={{ fontSize: 12 }}>
+                {picked && <Popconfirm title={t("Add {code} to {company}'s codes?", { code: prefix, company: picked.name })} description={t("Numbers starting with {code} will pick this company automatically.", { code: prefix })} okText={t("Add")} onConfirm={() => addPrefixToCompany(container.key, prefix, picked.id)}><Button type="link" size="small" style={{ padding: 0, height: "auto" }} loading={updateShippingCompany.isPending}>{t("Add {code} to {company}", { code: prefix, company: picked.name })}</Button></Popconfirm>}
+                <CreateShippingCompanyButton codes={[prefix]} triggerLabel={t("New shipping company with code {code}", { code: prefix })} onCreated={(company) => assignPrefix(container.key, prefix, company.id)} />
+              </Flex>;
+            })()}</label>
             {/* Notes are rarely used, so they sit behind a link and add no Tab stop until opened. */}
             {container.notes === null
               ? <div className="shipment-container-notes"><Button type="link" size="small" style={{ padding: 0 }} tabIndex={-1} icon={<PlusOutlined />} onClick={() => { updateContainer(container.key, { notes: "" }); }}>{t("Add note")}</Button></div>

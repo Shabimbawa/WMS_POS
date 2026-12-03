@@ -16,8 +16,14 @@ type ShippingCompanyValues = {
 /** "New shipping company" button and modal. */
 export function CreateShippingCompanyButton({
   onCreated,
+  codes,
+  triggerLabel,
 }: {
   onCreated?: (company: ShippingCompany) => void;
+  /** Codes the form starts with, e.g. a container prefix from Register Shipment. */
+  codes?: string[];
+  /** Replaces the default "New shipping company" button with a link. */
+  triggerLabel?: string;
 }) {
   const { t } = useLanguage();
   const [msg, msgHolder] = message.useMessage();
@@ -47,10 +53,12 @@ export function CreateShippingCompanyButton({
         title={t("New shipping company")}
         triggerLabel={
           <>
-            <PlusOutlined /> {t("New shipping company")}
+            <PlusOutlined /> {triggerLabel ?? t("New shipping company")}
           </>
         }
-        triggerButtonType="default"
+        triggerButtonType={triggerLabel ? "link" : "default"}
+        triggerButtonStyle={triggerLabel ? { padding: 0, height: "auto" } : undefined}
+        initialValues={codes ? { codes } : undefined}
         okText={t("Add")}
         width={440}
         onSave={save}
