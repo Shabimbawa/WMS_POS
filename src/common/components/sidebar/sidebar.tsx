@@ -17,10 +17,8 @@ export function Sidebar({ collapsed }: SidebarProps) {
   const location = useLocation()
   const { data: profile } = useCurrentProfile()
   const showShipmentAttention = profile?.roles === 'warehouse_admin'
-  const { data: internationalPullOuts = [] } = usePortPullOuts('INTERNATIONAL', showShipmentAttention)
   const { data: nationalPullOuts = [] } = usePortPullOuts('NATIONAL', showShipmentAttention)
   const pullOutAttention: Partial<Record<string, PullOutAttention>> = {
-    containers: getPullOutAttention(internationalPullOuts),
     national: getPullOutAttention(nationalPullOuts),
   }
 
