@@ -204,7 +204,10 @@ export default function CreateShipmentPage({ kind = "INTERNATIONAL" }: { kind?: 
     const open = otherShipmentNos.get(normalizeNo(c.container_no));
     if (open && !duplicateOf.has(c.key)) onOtherShipment.set(c.key, open);
   });
-  const hasDuplicates = duplicateOf.size > 0 || onOtherShipment.size > 0;
+  // A number open on another shipment is only a warning (the red text under
+  // the field); submitting is still allowed. To block it again, add
+  // `|| onOtherShipment.size > 0` back to this line.
+  const hasDuplicates = duplicateOf.size > 0;
 
   const allSacks = containers.reduce((total, c) => total + c.items.reduce((subtotal, item) => subtotal + (item.qty_sacks || 0), 0), 0);
   const isComplete = Boolean(supplierId) && containers.length > 0 && containers.every((c) => Boolean(c.container_no?.trim()) && Boolean(c.shipping_company_id) && c.items.length > 0 && c.items.every((item) => Boolean(item.product_category_id) && item.qty_sacks > 0)) && !hasDuplicates;
