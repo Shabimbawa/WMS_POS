@@ -15,6 +15,7 @@ import { useLanguage } from "../../../common/context/language-context";
 import { fmtProduct } from "../type-format/format";
 import { ShipmentPrintButton } from "./print-shipment";
 import { confirmNegativeInventory, isNegativeInventoryError } from "./negative-inventory";
+import { useSkipsPort } from "./use-skips-port";
 
 export function ShipmentActions({ shipment }: { shipment: ShipmentRow }) {
   const { t } = useLanguage();
@@ -38,6 +39,7 @@ export function ShipmentActions({ shipment }: { shipment: ShipmentRow }) {
   // mark them all at port at once. Later steps stay per container.
   const bulk = useBulkContainerUpdate();
   const allDocumented =
+    !useSkipsPort() &&
     !isArchived &&
     shipment.container.length > 0 &&
     shipment.container.every(({ status }) => status === "DOCUMENTED");

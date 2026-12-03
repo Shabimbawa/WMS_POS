@@ -142,7 +142,9 @@ export default function CreateShipmentPage({ kind = "INTERNATIONAL" }: { kind?: 
       return;
     }
     const companyId = companyForNumber(containerNo);
-    updateContainer(containerKey, { container_no: containerNo.trim() || null, ...(companyId ? { shipping_company_id: companyId } : {}) });
+    // Not trimmed while typing, or a space can't be typed between the prefix
+    // and the digits. The server trims the ends on save.
+    updateContainer(containerKey, { container_no: containerNo, ...(companyId ? { shipping_company_id: companyId } : {}) });
   };
 
   // ---- quick setup (new shipments only) ----
