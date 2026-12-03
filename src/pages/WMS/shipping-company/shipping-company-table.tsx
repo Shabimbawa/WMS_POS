@@ -15,7 +15,7 @@ import {
 type EditValues = {
   name: string;
   codes?: string[];
-  grace_period_days: number;
+  grace_period_days?: number | null;
 };
 
 function ShippingCompanyActions({
@@ -37,7 +37,7 @@ function ShippingCompanyActions({
         input: {
           name: values.name.trim(),
           codes: (values.codes ?? []).map((code) => code.trim().toUpperCase()).filter(Boolean),
-          gracePeriodDays: values.grace_period_days,
+          gracePeriodDays: values.grace_period_days ?? null,
         },
       });
       msg.success("Shipping company updated");
@@ -105,7 +105,6 @@ function ShippingCompanyActions({
               name="grace_period_days"
               label="Grace period"
               extra="Used to calculate the pull-out deadline from the port arrival date."
-              rules={[{ required: true, message: "Enter the grace period" }]}
             >
               <InputNumber min={1} max={3650} precision={0} addonAfter="days" style={{ width: "100%" }} />
             </Form.Item>

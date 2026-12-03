@@ -132,13 +132,13 @@ export interface UpdateSupplierInput {
 export interface CreateShippingCompanyInput {
   name: string;
   codes: string[];
-  gracePeriodDays: number;
+  gracePeriodDays?: number | null;
 }
 
 export interface UpdateShippingCompanyInput {
   name?: string;
   codes?: string[];
-  gracePeriodDays?: number;
+  gracePeriodDays?: number | null;
   isActive?: boolean;
 }
 

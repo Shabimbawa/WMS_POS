@@ -12,7 +12,7 @@ const createShippingCompany = z.object({
   name: z.string().trim().min(1).max(200),
   code: z.string().trim().min(1).max(50).nullable().optional(),
   codes: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
-  gracePeriodDays: z.number().int().min(1).max(3650),
+  gracePeriodDays: z.number().int().min(1).max(3650).nullable().optional(),
 });
 
 const updateShippingCompany = z
@@ -20,7 +20,7 @@ const updateShippingCompany = z
     name: z.string().trim().min(1).max(200).optional(),
     code: z.string().trim().min(1).max(50).nullable().optional(),
     codes: z.array(z.string().trim().min(1).max(50)).max(20).optional(),
-    gracePeriodDays: z.number().int().min(1).max(3650).optional(),
+    gracePeriodDays: z.number().int().min(1).max(3650).nullable().optional(),
     isActive: z.boolean().optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
@@ -91,7 +91,7 @@ export async function shippingCompanyRoutes(app: FastifyInstance): Promise<void>
           .values({
             name: body.name,
             code: codes[0] ?? null,
-            gracePeriodDays: body.gracePeriodDays,
+            gracePeriodDays: body.gracePeriodDays ?? null,
           })
           .returning(shippingCompanyColumns);
         if (!company) throw new ApiError(500, "CREATE_FAILED", "Shipping company was not created");
