@@ -15,6 +15,7 @@ import {
 } from "../type-format/format";
 import { fmtTableDate } from "../../../common/utils/util";
 import { ContainerActions } from "./container-actions";
+import { useSkipsPort } from "./use-skips-port";
 import { ContainerBulkActions } from "./container-bulk-actions";
 import { ShipmentActions } from "./shipment-actions";
 import { useLanguage, type Translate } from "../../../common/context/language-context";
@@ -349,6 +350,7 @@ const shipmentOverviewColumns = (t: Translate): ColumnDef<ShipmentRow, any>[] =>
 export const containerOverviewColumns = <T extends ShipmentContainer>(
   t: Translate,
   inlineActions = false,
+  skipsPort = false,
 ): ColumnDef<T, any>[] => [
   {
     id: "container",
@@ -376,7 +378,7 @@ export const containerOverviewColumns = <T extends ShipmentContainer>(
     header: "Timeline",
     accessorFn: (row) => row.date_arrived_at_port,
     size: 310,
-    cell: (cell) => { const row = cell.row.original; return <div className="shipment-timeline"><span><small>{t("At port")}</small>{row.date_arrived_at_port ? fmtTableDate(row.date_arrived_at_port) : "—"}</span><span><small>{t("Delivered")}</small>{row.date_delivered ? fmtTableDate(row.date_delivered) : "—"}</span><span><small>{t("Unloaded")}</small>{row.date_unloaded ? fmtTableDate(row.date_unloaded) : "—"}</span></div>; },
+    cell: (cell) => { const row = cell.row.original; return <div className="shipment-timeline">{!skipsPort && <span><small>{t("At port")}</small>{row.date_arrived_at_port ? fmtTableDate(row.date_arrived_at_port) : "—"}</span>}<span><small>{t("Delivered")}</small>{row.date_delivered ? fmtTableDate(row.date_delivered) : "—"}</span><span><small>{t("Unloaded")}</small>{row.date_unloaded ? fmtTableDate(row.date_unloaded) : "—"}</span></div>; },
   },
   { id: "actions", header: "", accessorFn: (row) => row.id, size: inlineActions ? 420 : 230, meta: { fixed: "right" }, cell: (cell) => {
     // Status-list rows carry their shipment; shipment-nested rows don't need it.
@@ -409,12 +411,13 @@ const containerShipmentColumn = (t: Translate): ColumnDef<ContainerListRow, any>
  */
 export function ContainerStatusTable({ data, status, total }: { data: ContainerListRow[]; status?: ContainerStatus; total: number }) {
   const { t } = useLanguage();
+  const skipsPort = useSkipsPort();
   const columns = useMemo(() => {
     // A container-number search should expose the same action buttons as an
     // expanded container, instead of hiding them behind a Manage dropdown.
-    const [container, ...rest] = containerOverviewColumns<ContainerListRow>(t, !status);
+    const [container, ...rest] = containerOverviewColumns<ContainerListRow>(t, !status, skipsPort);
     return [container, containerShipmentColumn(t), ...rest];
-  }, [status, t]);
+  }, [status, t, skipsPort]);
   const sacks = data.reduce((sum, container) => sum + container.container_item.reduce((quantity, item) => quantity + (item.actual_qty_sacks ?? item.qty_sacks), 0), 0);
 
   // Mass actions. Rows start ticked, except on Delivered: unloading adds
@@ -461,12 +464,13 @@ export function ContainerStatusTable({ data, status, total }: { data: ContainerL
 }
 
 function ContainerDetails({ container, index, archived, t }: { container: ShipmentContainer; index: number; archived: boolean; t: Translate }) {
+  const skipsPort = useSkipsPort();
   const hauling = container.is_company_truck === null ? t("Not assigned") : container.is_company_truck ? t("Own truck") : container.hauler || t("Third-party hauler");
   const sacks = container.container_item.reduce((sum, item) => sum + (item.actual_qty_sacks ?? item.qty_sacks), 0);
   // A container delivered without being marked at port still went through
   // the port, so At port is ticked; its date just wasn't recorded.
   const passedPort = !container.date_arrived_at_port && Boolean(container.date_delivered);
-  const dates = [[t("At port"), container.date_arrived_at_port], [t("Delivered"), container.date_delivered], [t("Unloaded"), container.date_unloaded]] as const;
+  const dates = [...(skipsPort ? [] : [[t("At port"), container.date_arrived_at_port] as const]), [t("Delivered"), container.date_delivered], [t("Unloaded"), container.date_unloaded]] as const;
 
   return <section className="shipment-container-detail">
     <header className="shipment-container-detail-header">
@@ -485,7 +489,7 @@ function ContainerDetails({ container, index, archived, t }: { container: Shipme
       <div className="shipment-detail-block"><small>{t("Total load")}</small><strong>{fmtInt(sacks)} {t("sacks")}</strong></div>
       {/* A ✓ per completed step; the dates are in the status-chip lists and on hover. */}
       <div className="shipment-detail-block shipment-detail-timeline">{dates.map(([label, date], index) => {
-        const tip = date ? fmtTableDate(date) : index === 0 && passedPort ? t("Arrived at port (date not recorded)") : null;
+        const tip = date ? fmtTableDate(date) : !skipsPort && index === 0 && passedPort ? t("Arrived at port (date not recorded)") : null;
         return <span key={label}><small>{label}</small>{tip
           ? <Tooltip title={tip}><CheckOutlined className="shipment-timeline-check" aria-label={`${label} ${tip}`} /></Tooltip>
           : <strong>—</strong>}</span>;

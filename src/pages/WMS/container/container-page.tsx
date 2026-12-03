@@ -47,7 +47,8 @@ export default function ContainerPage({
   const navigate = useNavigate();
   const { data: suppliers, isLoading: loadingSuppliers } = useSuppliers({ kind });
   const { data: shippingCompanies = [], isLoading: loadingShippingCompanies } = useShippingCompanies();
-  const { data: pullOutRows = [] } = usePortPullOuts(kind);
+  // International containers skip At port, so only national ones have pull-outs.
+  const { data: pullOutRows = [] } = usePortPullOuts(kind, kind === "NATIONAL");
   const { overdue: overduePullOuts, urgent: urgentPullOuts } = getPullOutAttention(pullOutRows);
 
   // undefined = all suppliers
@@ -66,7 +67,7 @@ export default function ContainerPage({
   const [handledView, setHandledView] = useState<string | null>(null);
   if (requestedView !== handledView) {
     setHandledView(requestedView);
-    if (requestedView === "active" || requestedView === "port" || requestedView === "archived") {
+    if (requestedView === "active" || (requestedView === "port" && kind === "NATIONAL") || requestedView === "archived") {
       setView(requestedView);
       setPage(1);
     }
@@ -153,7 +154,7 @@ export default function ContainerPage({
         }}
         items={[
           { key: "active", label: t("Active") },
-          {
+          ...(kind === "INTERNATIONAL" ? [] : [{
             key: "port",
             label: (
               <Badge
@@ -165,7 +166,7 @@ export default function ContainerPage({
                 <span style={{ paddingInlineEnd: urgentPullOuts ? 8 : 0 }}>{t("Port Pull-Out")}</span>
               </Badge>
             ),
-          },
+          }]),
           { key: "archived", label: t("Archived") },
         ]}
         tabBarStyle={{ margin: 0 }}
@@ -176,7 +177,7 @@ export default function ContainerPage({
           : view === "archived"
           ? t("Completed shipments archived from the active notebook. They remain part of inventory history and reports and can be restored at any time.")
           : kind === "INTERNATIONAL"
-          ? t("Track overseas packing lists and their containers from registration through port arrival, delivery, and unloading. Filter by supplier and receipt month, then open a shipment to update container progress or review counted quantities.")
+          ? t("Track overseas packing lists and their containers from registration through delivery and unloading. Filter by supplier and receipt month, then open a shipment to update container progress or review counted quantities.")
           : t("Track domestic shipments and their containers from registration through delivery and unloading. Filter by supplier and receipt month, then open a shipment to update container progress or review counted quantities.")}
       </Typography.Text>
 

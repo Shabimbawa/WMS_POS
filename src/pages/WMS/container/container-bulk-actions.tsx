@@ -8,6 +8,7 @@ import { useBulkContainerUpdate, type BulkContainerStep } from "../../../queries
 import type { ContainerListRow, ContainerStatus, MoveContainerBackInput } from "../../../queries/types";
 import { STATUS_LABEL } from "../type-format/format";
 import { useLanguage } from "../../../common/context/language-context";
+import { useSkipsPort } from "./use-skips-port";
 
 type MoveBackTarget = MoveContainerBackInput["status"];
 type MoveBackValues = { status: MoveBackTarget; reason?: string };
@@ -65,6 +66,7 @@ function MoveBackFields({
 }) {
   const { t } = useLanguage();
   const target = Form.useWatch("status", form);
+  const skipsPort = useSkipsPort();
   const withPortDate = containers.filter((c) => c.date_arrived_at_port).length;
   const noPortDate = containers.length - withPortDate;
   const effect = from === "ARRIVED_AT_PORT"
@@ -83,7 +85,7 @@ function MoveBackFields({
         rules={[{ required: true, message: t("Pick a status") }]}
       >
         <Select
-          options={(from === "DELIVERED" ? ["ARRIVED_AT_PORT", "DOCUMENTED"] as const : ["DOCUMENTED"] as const).map((s) => ({
+          options={(from === "DELIVERED" && !skipsPort ? ["ARRIVED_AT_PORT", "DOCUMENTED"] as const : ["DOCUMENTED"] as const).map((s) => ({
             label: t(STATUS_LABEL[s]),
             value: s,
             // At port keeps the arrival date, so it needs one.
@@ -130,6 +132,7 @@ export function ContainerBulkActions({
   const busy = bulk.isPending ? bulk.variables?.step.action : undefined;
   const today = dayjs().format("YYYY-MM-DD");
   const total = containers.length;
+  const skipsPort = useSkipsPort();
 
   const run = async (containerIds: string[], step: BulkContainerStep, doneText: string, values: Record<string, string> = {}) => {
     const result = await bulk.mutateAsync({ containerIds, step });
@@ -155,7 +158,7 @@ export function ContainerBulkActions({
       okText={t("Move back")}
       width={460}
       initialValues={{
-        status: status === "DELIVERED" && containers.some((c) => c.date_arrived_at_port)
+        status: status === "DELIVERED" && !skipsPort && containers.some((c) => c.date_arrived_at_port)
           ? "ARRIVED_AT_PORT"
           : "DOCUMENTED",
       }}
@@ -177,7 +180,7 @@ export function ContainerBulkActions({
 
   let next = null;
 
-  if (status === "DOCUMENTED") {
+  if (status === "DOCUMENTED" && !skipsPort) {
     // The pull-out deadline needs the shipping company's grace period;
     // containers without one are skipped.
     const ready = containers.filter((c) => c.shipping_company?.grace_period_days);
@@ -200,7 +203,7 @@ export function ContainerBulkActions({
     );
   }
 
-  if (status === "ARRIVED_AT_PORT") {
+  if (status === "ARRIVED_AT_PORT" || (status === "DOCUMENTED" && skipsPort)) {
     // Same default as the single button: unset hauling becomes own truck.
     const haulingUnset = containers.filter((c) => c.is_company_truck === null).map((c) => c.id);
     next = (

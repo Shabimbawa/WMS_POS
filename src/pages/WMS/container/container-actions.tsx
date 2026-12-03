@@ -35,6 +35,7 @@ import type {
 import { STATUS_LABEL, fmtProduct } from "../type-format/format";
 import { confirmNegativeInventory, isNegativeInventoryError } from "./negative-inventory";
 import { useLanguage } from "../../../common/context/language-context";
+import { useSkipsPort } from "./use-skips-port";
 
 type ShipmentContainer = ShipmentRow["container"][number];
 
@@ -59,10 +60,10 @@ type HaulingValues = {
 };
 
 /** Earlier statuses a mistaken one can be undone to, one step at a time. */
-function moveBackOptions(container: ShipmentContainer): Array<MoveContainerBackInput["status"]> {
+function moveBackOptions(container: ShipmentContainer, skipsPort: boolean): Array<MoveContainerBackInput["status"]> {
   switch (container.status) {
     case "UNLOADED": return ["DELIVERED"];
-    case "DELIVERED": return container.date_arrived_at_port ? ["ARRIVED_AT_PORT", "DOCUMENTED"] : ["DOCUMENTED"];
+    case "DELIVERED": return container.date_arrived_at_port && !skipsPort ? ["ARRIVED_AT_PORT", "DOCUMENTED"] : ["DOCUMENTED"];
     case "ARRIVED_AT_PORT": return ["DOCUMENTED"];
     default: return [];
   }
@@ -76,6 +77,7 @@ function MoveBackFields({
   container: ShipmentContainer;
 }) {
   const { t } = useLanguage();
+  const skipsPort = useSkipsPort();
   const status = Form.useWatch("status", form);
   const sacks = container.container_item.reduce((n, item) => n + (item.actual_qty_sacks ?? 0), 0);
   const effect = container.status === "UNLOADED"
@@ -94,7 +96,7 @@ function MoveBackFields({
         rules={[{ required: true, message: t("Pick a status") }]}
       >
         <Select
-          options={moveBackOptions(container).map((s) => ({
+          options={moveBackOptions(container, skipsPort).map((s) => ({
             label: t(STATUS_LABEL[s]),
             value: s,
           }))}
@@ -274,7 +276,8 @@ export function ContainerActions({
   const canEditDates = !archived && !!(
     container.date_arrived_at_port || container.date_delivered || container.date_unloaded
   );
-  const backOptions = archived ? [] : moveBackOptions(container);
+  const skipsPort = useSkipsPort();
+  const backOptions = archived ? [] : moveBackOptions(container, skipsPort);
   // A cancelled container is closed. An unloaded one only allows corrections.
   if (container.status === "CANCELLED") return null;
   if (container.status === "UNLOADED" && !canEditDates && !backOptions.length) return null;
@@ -421,13 +424,13 @@ export function ContainerActions({
   };
 
   const nextStep = archived ? null
-    : container.status === "DOCUMENTED" ? (
+    : container.status === "DOCUMENTED" && !skipsPort ? (
       <Tooltip title={gracePeriodDays ? undefined : t("Set a grace period for this shipping company first")}>
         <Button type="primary" disabled={!gracePeriodDays} loading={updateStatus.isPending} onClick={markAtPort}>
           {t("Mark at port")}
         </Button>
       </Tooltip>
-    ) : container.status === "ARRIVED_AT_PORT" ? (
+    ) : container.status === "ARRIVED_AT_PORT" || container.status === "DOCUMENTED" ? (
       // One click: unset hauling becomes own truck without asking.
       <Button
         type="primary"
