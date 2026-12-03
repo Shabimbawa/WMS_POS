@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Button, Card, DatePicker, Flex, Form, Input, InputNumber, Modal, Popconfirm, Select, Typography, message } from "antd";
+import { Alert, Button, Card, DatePicker, Divider, Flex, Form, Input, InputNumber, Modal, Popconfirm, Select, Typography, message } from "antd";
 import type { GetRef, InputRef, RefSelectProps } from "antd";
 import { CopyOutlined, DeleteOutlined, PlusOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
@@ -150,14 +150,16 @@ export default function CreateShipmentPage({ kind = "INTERNATIONAL" }: { kind?: 
 
   // ---- unknown container prefixes ----
   // A number no company code matches offers to add its owner prefix
-  // (ISO 6346: three letters + U, e.g. EYCU) to the picked company, or to a
-  // new company, so later numbers are detected.
+  // (ISO 6346: three letters + U, e.g. EYCU) to the picked company. The
+  // picker's "+ New shipping company" starts with that prefix as its code.
   const updateShippingCompany = useUpdateShippingCompany();
   const unknownPrefix = (containerNo: string | null) =>
     companyForNumber(containerNo ?? "") ? undefined : normalizeNo(containerNo).match(/^[A-Z]{3}U/)?.[0];
   /** Sets the company on this card and on any card with the same prefix and no company yet. */
-  const assignPrefix = (containerKey: string, prefix: string, companyId: string) => setContainers((current) => current.map((c) =>
-    c.key === containerKey || (!c.shipping_company_id && normalizeNo(c.container_no).startsWith(prefix)) ? { ...c, shipping_company_id: companyId } : c));
+  const assignPrefix = (containerKey: string, prefix: string | undefined, companyId: string) => setContainers((current) => current.map((c) =>
+    c.key === containerKey || (prefix && !c.shipping_company_id && normalizeNo(c.container_no).startsWith(prefix)) ? { ...c, shipping_company_id: companyId } : c));
+  /** The card whose shipping company dropdown is open; closed before the new-company modal opens over it. */
+  const [companyPickerOpen, setCompanyPickerOpen] = useState<string>();
   const addPrefixToCompany = async (containerKey: string, prefix: string, companyId: string) => {
     const company = shippingCompanies.find((c) => c.id === companyId);
     if (!company) return;
@@ -325,13 +327,20 @@ export default function CreateShipmentPage({ kind = "INTERNATIONAL" }: { kind?: 
           : <Popconfirm title={t("Replace this container's products?")} description={t("Its rows are replaced with container {index}'s.", { index })} okText={t("Replace")} onConfirm={() => copyItemsFrom(previous, container)}><Button type="text" icon={<CopyOutlined />}>{t("Same products as container {index}", { index })}</Button></Popconfirm>)}<Popconfirm title={t("Remove this container?")} description={t("Its product rows are removed with it.")} okText={t("Remove")} okButtonProps={{ danger: true }} onConfirm={() => setContainers((current) => current.filter((item) => item.key !== container.key))}><Button type="text" danger icon={<DeleteOutlined />}>{t("Remove")}</Button></Popconfirm></Flex>}>
           <div className="shipment-container-fields">
             <label><span className="shipment-required-label">{t("Container no.")}</span><Input ref={(input) => { if (input) numberRefs.current.set(container.key, input); else numberRefs.current.delete(container.key); }} onPressEnter={() => pickerRefs.current.get(container.key)?.focus()} status={!container.container_no?.trim() || duplicateOf.has(container.key) || onOtherShipment.has(container.key) ? "error" : undefined} value={container.container_no ?? ""} placeholder={t("Enter container number")} style={{ fontFamily: "var(--mono)", textTransform: "uppercase" }} onChange={(event) => detectShippingCompany(container.key, event.target.value.toUpperCase())} />{duplicateOf.has(container.key) && <Typography.Text type="danger" style={{ fontSize: 12 }}>{t("Same number as container {index}", { index: duplicateOf.get(container.key)! })}</Typography.Text>}{onOtherShipment.has(container.key) && <Typography.Text type="danger" style={{ fontSize: 12 }}>{t("Already on an active shipment: {supplier}, list received {date}", { supplier: onOtherShipment.get(container.key)!.supplier, date: dayjs(onOtherShipment.get(container.key)!.date_list_received).format("MMMM DD, YYYY") })}</Typography.Text>}</label>
-            <label><span>{t("Shipping company")}</span><Select value={container.shipping_company_id || undefined} showSearch optionFilterProp="label" placeholder={t("Select shipping company")} loading={loadingShipping} options={shippingOptions} onChange={(value) => updateContainer(container.key, { shipping_company_id: value })} />{(() => {
+            <label><span>{t("Shipping company")}</span><Select value={container.shipping_company_id || undefined} showSearch optionFilterProp="label" placeholder={t("Select shipping company")} loading={loadingShipping} options={shippingOptions} onChange={(value) => updateContainer(container.key, { shipping_company_id: value })}
+              open={companyPickerOpen === container.key} onOpenChange={(open) => setCompanyPickerOpen(open ? container.key : undefined)}
+              popupRender={(menu) => <>{menu}<Divider style={{ margin: "4px 0" }} />
+                {/* The modal renders inside this popup in React's tree, so its key
+                    presses and mouse presses would reach the Select (Enter,
+                    Backspace, focus grabbing). They stop here. */}
+                <div style={{ padding: "0 8px 4px" }} onClick={() => setCompanyPickerOpen(undefined)} onKeyDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()}>
+                  <CreateShippingCompanyButton codes={unknownPrefix(container.container_no) ? [unknownPrefix(container.container_no)!] : undefined} triggerLabel={t("New shipping company")} onCreated={(company) => assignPrefix(container.key, unknownPrefix(container.container_no), company.id)} />
+                </div></>} />{(() => {
               const prefix = unknownPrefix(container.container_no);
-              if (!prefix) return null;
               const picked = shippingCompanies.find((c) => c.id === container.shipping_company_id);
+              if (!prefix || !picked) return null;
               return <Flex gap={12} wrap style={{ fontSize: 12 }}>
-                {picked && <Popconfirm title={t("Add {code} to {company}'s codes?", { code: prefix, company: picked.name })} description={t("Numbers starting with {code} will pick this company automatically.", { code: prefix })} okText={t("Add")} onConfirm={() => addPrefixToCompany(container.key, prefix, picked.id)}><Button type="link" size="small" style={{ padding: 0, height: "auto" }} loading={updateShippingCompany.isPending}>{t("Add {code} to {company}", { code: prefix, company: picked.name })}</Button></Popconfirm>}
-                <CreateShippingCompanyButton codes={[prefix]} triggerLabel={t("New shipping company with code {code}", { code: prefix })} onCreated={(company) => assignPrefix(container.key, prefix, company.id)} />
+                <Popconfirm title={t("Add {code} to {company}'s codes?", { code: prefix, company: picked.name })} description={t("Numbers starting with {code} will pick this company automatically.", { code: prefix })} okText={t("Add")} onConfirm={() => addPrefixToCompany(container.key, prefix, picked.id)}><Button type="link" size="small" style={{ padding: 0, height: "auto" }} loading={updateShippingCompany.isPending}>{t("Add {code} to {company}", { code: prefix, company: picked.name })}</Button></Popconfirm>
               </Flex>;
             })()}</label>
             {/* Notes are rarely used, so they sit behind a link and add no Tab stop until opened. */}
