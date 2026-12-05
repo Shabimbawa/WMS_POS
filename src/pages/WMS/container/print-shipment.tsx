@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "antd";
+import { App, Button, Checkbox, Flex, Tag, Typography } from "antd";
 import { PrinterOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 
@@ -8,6 +8,7 @@ import type { ShipmentRow } from "../../../queries/types";
 import { fmtInt, fmtProduct } from "../type-format/format";
 import { DateParser } from "../../../common/utils/util";
 import { useLanguage } from "../../../common/context/language-context";
+import { useMarkShipmentContainersPaid } from "../../../queries/useHooks";
 
 const COMPANY_NAME = "Statement of Account";
 
@@ -31,9 +32,52 @@ const dash = "-";
  */
 export function ShipmentPrintButton({ shipment }: { shipment: ShipmentRow }) {
   const { t } = useLanguage();
+  const { message } = App.useApp();
+  const markPaid = useMarkShipmentContainersPaid();
   const [open, setOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const [locallyPaidIds, setLocallyPaidIds] = useState<ReadonlySet<string>>(new Set());
 
-  const containers = shipment.container;
+  const allContainers = shipment.container;
+  const containers = allContainers.filter((container) => selectedIds.has(container.id));
+  const allSelected = allContainers.length > 0 && containers.length === allContainers.length;
+  const paidIds = new Set([
+    ...allContainers.filter((container) => container.soa_paid_at).map((container) => container.id),
+    ...locallyPaidIds,
+  ]);
+
+  const openPreview = () => {
+    // The common case is the next unpaid batch. Once the entire shipment is
+    // paid, select everything so an old SOA can be reprinted easily.
+    const unpaid = allContainers.filter((container) => !container.soa_paid_at).map((container) => container.id);
+    setSelectedIds(new Set(unpaid.length ? unpaid : allContainers.map((container) => container.id)));
+    setLocallyPaidIds(new Set());
+    setOpen(true);
+  };
+
+  const toggleContainer = (id: string, checked: boolean) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  const markPaidAndPrint = async () => {
+    const containerIds = containers.map((container) => container.id);
+    if (!containerIds.length) return;
+    try {
+      await markPaid.mutateAsync({ shipmentId: shipment.id, containerIds });
+      setLocallyPaidIds((current) => new Set([...current, ...containerIds]));
+      message.success(t("{count} containers marked paid", { count: containerIds.length }));
+      // Let React paint the paid indicators before the blocking print dialog.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      window.print();
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : t("Could not mark the selected containers paid"));
+    }
+  };
 
   const totalSacks = containers.reduce(
     (n, c) => n + c.container_item.reduce((m, i) => m + i.qty_sacks, 0),
@@ -60,22 +104,55 @@ export function ShipmentPrintButton({ shipment }: { shipment: ShipmentRow }) {
       <Button
         type="text"
         icon={<PrinterOutlined />}
-        title={t("Print packing list")}
-        onClick={() => setOpen(true)}
+        title={t("Statement of account")}
+        onClick={openPreview}
       />
 
       {open &&
         createPortal(
           <div className="print-overlay">
             <div className="print-toolbar">
-              <Button onClick={() => setOpen(false)}>{t("Close")}</Button>
-              <Button
-                type="primary"
-                icon={<PrinterOutlined />}
-                onClick={() => window.print()}
-              >
-                {t("Print")}
-              </Button>
+              <div className="soa-selector">
+                <Flex justify="space-between" align="center" gap={12} wrap>
+                  <div>
+                    <Typography.Text strong>{t("Select containers for this statement")}</Typography.Text>
+                    <Typography.Text type="secondary" className="soa-selector-help">{t("Only selected containers and their totals will be printed.")}</Typography.Text>
+                  </div>
+                  <Checkbox
+                    checked={allSelected}
+                    indeterminate={containers.length > 0 && !allSelected}
+                    onChange={(event) => setSelectedIds(new Set(event.target.checked ? allContainers.map((container) => container.id) : []))}
+                  >
+                    {t("Select all")}
+                  </Checkbox>
+                </Flex>
+                <div className="soa-container-options">
+                  {allContainers.map((container) => (
+                    <Checkbox
+                      key={container.id}
+                      checked={selectedIds.has(container.id)}
+                      onChange={(event) => toggleContainer(container.id, event.target.checked)}
+                    >
+                      <span className="soa-container-option">
+                        <span className="print-container-no">{container.container_no ?? t("No box")}</span>
+                        {paidIds.has(container.id) && <Tag color="success">{t("Paid")}</Tag>}
+                      </span>
+                    </Checkbox>
+                  ))}
+                </div>
+              </div>
+              <Flex className="print-toolbar-actions" gap={8} align="center">
+                <Button onClick={() => setOpen(false)} disabled={markPaid.isPending}>{t("Close")}</Button>
+                <Button
+                  type="primary"
+                  icon={<PrinterOutlined />}
+                  disabled={!containers.length}
+                  loading={markPaid.isPending}
+                  onClick={markPaidAndPrint}
+                >
+                  {t("Mark paid & print")}
+                </Button>
+              </Flex>
             </div>
 
             <div className="print-doc">

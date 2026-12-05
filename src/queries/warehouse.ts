@@ -48,6 +48,7 @@ import type {
   UpdateContainerHaulingInput,
   VarianceParams,
   OpenContainerNumber,
+  MarkShipmentContainersPaidResult,
 } from "./types";
 
 export async function getSuppliers(
@@ -253,6 +254,19 @@ export async function archiveShipment(id: string): Promise<void> {
 
 export async function restoreShipment(id: string): Promise<void> {
   await apiRequest(`/shipments/${id}/restore`, { method: "POST" });
+}
+
+export async function markShipmentContainersPaid({
+  shipmentId,
+  containerIds,
+}: {
+  shipmentId: string;
+  containerIds: string[];
+}): Promise<MarkShipmentContainersPaidResult> {
+  return apiRequest<MarkShipmentContainersPaidResult>(`/shipments/${shipmentId}/soa/mark-paid`, {
+    method: "POST",
+    body: JSON.stringify({ containerIds }),
+  });
 }
 
 export async function updateContainerStatus({

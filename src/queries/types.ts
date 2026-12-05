@@ -188,6 +188,9 @@ export interface ShipmentRow {
     /** Ocean carrier that ships this container port to port. */
     shipping_company: Pick<ShippingCompany, "id" | "name" | "code" | "grace_period_days"> | null;
     status: ContainerStatus;
+    /** When this container was included in an exported statement of account. */
+    soa_paid_at: string | null;
+    soa_paid_by: string | null;
     date_arrived_at_port: string | null;
     pull_out_before: string | null;
     date_delivered: string | null;
@@ -196,6 +199,13 @@ export interface ShipmentRow {
     items_match: boolean | null;
     container_item: ContainerItemRow[];
   }>;
+}
+
+export interface MarkShipmentContainersPaidResult {
+  shipment_id: string;
+  paid_at: string;
+  container_ids: string[];
+  newly_paid_ids: string[];
 }
 
 /** GET /containers — one container in the chosen status, with its shipment. */

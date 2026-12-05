@@ -33,6 +33,12 @@ import { requireRole } from "../plugins/auth.js";
 
 const isoDate = z.iso.date();
 const idParams = z.object({ id: z.uuid() });
+const markSoaPaidBody = z.object({
+  containerIds: z.array(z.uuid()).min(1).max(100),
+}).refine(
+  ({ containerIds }) => new Set(containerIds).size === containerIds.length,
+  { message: "Container IDs must be unique", path: ["containerIds"] },
+);
 
 const shipmentQuery = z.object({
   page: z.coerce.number().int().positive().default(1),
@@ -339,6 +345,8 @@ async function loadContainers(where: SQL) {
         grace_period_days: shippingCompanies.gracePeriodDays,
       },
       status: containers.status,
+      soa_paid_at: containers.soaPaidAt,
+      soa_paid_by: containers.soaPaidBy,
       date_arrived_at_port: containers.dateArrivedAtPort,
       pull_out_before: containers.pullOutBefore,
       date_delivered: containers.dateDelivered,
@@ -599,6 +607,55 @@ export async function shipmentRoutes(app: FastifyInstance): Promise<void> {
     return shipment;
   });
 
+  app.post("/shipments/:id/soa/mark-paid", warehouseOnly, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const { containerIds } = markSoaPaidBody.parse(request.body);
+    const userId = request.currentUser!.id;
+
+    return db.transaction(async (tx) => {
+      const [shipment] = await tx
+        .select({ id: shipments.id })
+        .from(shipments)
+        .where(eq(shipments.id, id))
+        .limit(1);
+      if (!shipment) throw new ApiError(404, "SHIPMENT_NOT_FOUND", "Shipment not found");
+
+      // Lock and validate the complete submitted set before changing anything.
+      // This prevents cross-shipment IDs and partial updates.
+      const selected = await tx
+        .select({ id: containers.id, paidAt: containers.soaPaidAt })
+        .from(containers)
+        .where(and(eq(containers.shipmentId, id), inArray(containers.id, containerIds)))
+        .orderBy(asc(containers.id))
+        .for("update");
+      if (selected.length !== containerIds.length) {
+        throw new ApiError(400, "CONTAINER_NOT_ON_SHIPMENT", "One or more selected containers do not belong to this shipment");
+      }
+
+      const newlyPaidIds = selected.filter((container) => !container.paidAt).map((container) => container.id);
+      const paidAt = new Date();
+      if (newlyPaidIds.length) {
+        await tx
+          .update(containers)
+          .set({ soaPaidAt: paidAt, soaPaidBy: userId, updatedAt: paidAt })
+          .where(inArray(containers.id, newlyPaidIds));
+      }
+
+      (request as typeof request & { body: unknown }).body = {
+        shipmentId: id,
+        containerIds,
+        newlyPaidIds,
+        alreadyPaidIds: selected.filter((container) => container.paidAt).map((container) => container.id),
+      };
+      return {
+        shipment_id: id,
+        paid_at: paidAt,
+        container_ids: containerIds,
+        newly_paid_ids: newlyPaidIds,
+      };
+    });
+  });
+
   app.post("/shipments", warehouseOnly, async (request, reply) => {
     const input = shipmentBody.parse(request.body);
 
@@ -691,11 +748,13 @@ export async function shipmentRoutes(app: FastifyInstance): Promise<void> {
 
       const supplierKind = await assertShipmentReferences(tx, input);
       const oldContainers = await tx
-        .select({ id: containers.id, status: containers.status, dateUnloaded: containers.dateUnloaded })
+        .select({ id: containers.id, status: containers.status, dateUnloaded: containers.dateUnloaded, soaPaidAt: containers.soaPaidAt })
         .from(containers)
         .where(eq(containers.shipmentId, id));
       const oldIds = oldContainers.map((container) => container.id);
-      const hasProgress = oldContainers.some((container) => container.status !== "DOCUMENTED");
+      // A paid container must keep its identity and payment history even when
+      // the shipment has not advanced past Documented yet.
+      const hasProgress = oldContainers.some((container) => container.status !== "DOCUMENTED" || container.soaPaidAt !== null);
 
       await tx
         .update(shipments)
@@ -741,6 +800,10 @@ export async function shipmentRoutes(app: FastifyInstance): Promise<void> {
       const oldById = new Map(oldContainers.map((container) => [container.id, container]));
       const submittedIds = new Set(input.containers.flatMap((container) => container.id ? [container.id] : []));
       const removedIds = oldIds.filter((containerId) => !submittedIds.has(containerId));
+      const removedPaid = oldContainers.filter((container) => container.soaPaidAt && !submittedIds.has(container.id));
+      if (removedPaid.length) {
+        throw new ApiError(409, "PAID_CONTAINER_REMOVAL", "A container already marked paid cannot be removed from its shipment");
+      }
       const wasUnloaded = (containerId?: string) => Boolean(containerId && oldById.get(containerId)?.status === "UNLOADED");
 
       // Take back everything the shipment put into stock, then add back the

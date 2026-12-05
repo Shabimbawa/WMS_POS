@@ -37,6 +37,7 @@ import {
   getShippingContainerNotebook,
   getPortPullOuts,
   getOpenContainerNumbers,
+  markShipmentContainersPaid,
   getStockLog,
   getStockStatus,
   restoreShipment,
@@ -602,6 +603,14 @@ export function useRestoreShipment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: restoreShipment,
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.notebooks }),
+  });
+}
+
+export function useMarkShipmentContainersPaid() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: markShipmentContainersPaid,
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.notebooks }),
   });
 }

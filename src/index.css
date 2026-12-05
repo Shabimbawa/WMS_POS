@@ -714,12 +714,20 @@ code {
 
 .print-toolbar {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
   padding: 12px 16px;
   border-bottom: 1px solid #e5e7eb;
   background: #fff;
 }
+
+.soa-selector { flex: 1; min-width: 0; display: grid; gap: 10px; }
+.soa-selector-help { display: block; font-size: 12px; }
+.soa-container-options { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.soa-container-option { display: inline-flex; align-items: center; gap: 6px; }
+.soa-container-option .ant-tag { margin: 0; }
+.print-toolbar-actions { flex: 0 0 auto; }
 
 .print-doc {
   flex: 1;
@@ -871,6 +879,11 @@ code {
     overflow: visible;
     padding: 0;
   }
+}
+
+@media (max-width: 700px) {
+  .print-toolbar { flex-direction: column; }
+  .print-toolbar-actions { width: 100%; justify-content: flex-end; }
 }
 
 /* ---- Sidebar ---- */

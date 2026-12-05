@@ -274,6 +274,9 @@ export const containers = pgTable(
     dateDelivered: date("date_delivered", { mode: "string" }),
     dateUnloaded: date("date_unloaded", { mode: "string" }),
     status: containerStatus("status").notNull().default("DOCUMENTED"),
+    /** Set when this container is included in an exported statement of account. */
+    soaPaidAt: timestamp("soa_paid_at", { withTimezone: true }),
+    soaPaidBy: uuid("soa_paid_by").references(() => appUsers.id, { onDelete: "set null" }),
     notes: text("notes"),
     cancellationReason: text("cancellation_reason"),
     itemsMatch: boolean("items_match"),
@@ -284,6 +287,9 @@ export const containers = pgTable(
     index("container_number_lower_idx")
       .on(sql`lower(${table.containerNo})`)
       .where(sql`${table.containerNo} is not null`),
+    index("container_soa_paid_at_idx")
+      .on(table.soaPaidAt)
+      .where(sql`${table.soaPaidAt} is not null`),
     check(
       "container_lifecycle_dates_ck",
       sql`

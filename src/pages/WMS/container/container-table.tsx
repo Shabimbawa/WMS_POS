@@ -327,7 +327,8 @@ const shipmentOverviewColumns = (t: Translate): ColumnDef<ShipmentRow, any>[] =>
     size: 170,
     cell: (cell) => {
       const containers = cell.row.original.container;
-      return <div className="shipment-container-count"><strong>{containers.length}</strong><span>{t(containers.length === 1 ? "container" : "containers")}</span></div>;
+      const paid = containers.filter((container) => container.soa_paid_at).length;
+      return <div className="shipment-container-count"><strong>{containers.length}</strong><span>{t(containers.length === 1 ? "container" : "containers")}</span>{paid > 0 && <span>{paid} {t("Paid")}</span>}</div>;
     },
   },
   {
@@ -357,7 +358,7 @@ export const containerOverviewColumns = <T extends ShipmentContainer>(
     header: "Container / shipping line",
     accessorFn: (row) => row.container_no,
     size: 230,
-    cell: (cell) => { const row = cell.row.original; return <div className="shipment-primary-cell"><Typography.Text strong code>{row.container_no || t("No box")}</Typography.Text><Typography.Text type="secondary">{row.shipping_company?.name ?? t("No shipping line")}</Typography.Text>{row.notes && <Typography.Text type="secondary" ellipsis={{ tooltip: row.notes }} style={{ maxWidth: 210, fontSize: 12 }}>{row.notes}</Typography.Text>}</div>; },
+    cell: (cell) => { const row = cell.row.original; return <div className="shipment-primary-cell"><Flex gap={6} align="center" wrap><Typography.Text strong code>{row.container_no || t("No box")}</Typography.Text>{row.soa_paid_at && <Tooltip title={`${t("Paid")} ${fmtTableDate(row.soa_paid_at)}`}><Tag color="success" style={{ margin: 0 }}>{t("Paid")}</Tag></Tooltip>}</Flex><Typography.Text type="secondary">{row.shipping_company?.name ?? t("No shipping line")}</Typography.Text>{row.notes && <Typography.Text type="secondary" ellipsis={{ tooltip: row.notes }} style={{ maxWidth: 210, fontSize: 12 }}>{row.notes}</Typography.Text>}</div>; },
   },
   {
     id: "status",
@@ -479,6 +480,7 @@ function ContainerDetails({ container, index, archived, t }: { container: Shipme
           <Typography.Text type="secondary">#{index + 1}</Typography.Text>
           <Typography.Text strong><span className="shipment-container-number">{container.container_no || t("No box")}</span></Typography.Text>
           <Tag color={STATUS_COLOR[container.status]} style={{ margin: 0 }}>{t(STATUS_LABEL[container.status])}</Tag>
+          {container.soa_paid_at && <Tooltip title={`${t("Paid")} ${fmtTableDate(container.soa_paid_at)}`}><Tag color="success" style={{ margin: 0 }}>{t("Paid")}</Tag></Tooltip>}
         </Flex>
       </div>
       <ContainerActions container={container} archived={archived} inline />
