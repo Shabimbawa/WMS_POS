@@ -98,16 +98,16 @@ body {
   justify-content: center;
   gap: 8px;
   padding: 7px 24px;
-  border-bottom: 1px solid #8f1713;
-  background: #b42318;
-  color: #fff;
+  border-bottom: 1px solid #ffa39e;
+  background: #fff1f0;
+  color: #a61d24;
   font-size: 12px;
   line-height: 1.4;
   text-align: center;
 }
 
 .testing-site-notice strong { font-weight: 700; }
-.testing-site-notice .anticon { flex: 0 0 auto; color: #fff; font-size: 14px; }
+.testing-site-notice .anticon { flex: 0 0 auto; color: #a61d24; font-size: 14px; }
 
 .app-managed-footer {
   min-height: 30px;
