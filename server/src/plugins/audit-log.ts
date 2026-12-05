@@ -32,6 +32,7 @@ function routeInfo(method: string, route: string): { action: string; module: str
     [/\/shipments\/:id\/archive$/, "Archived shipment", "Shipments"],
     [/\/shipments\/:id\/restore$/, "Restored shipment", "Shipments"],
     [/\/shipments\/:id\/soa\/mark-paid$/, "Marked SOA containers paid", "Shipments"],
+    [/\/shipments\/:id\/soa\/mark-unpaid$/, "Corrected SOA containers to unpaid", "Shipments"],
     [/\/shipments\/:id$/, method === "DELETE" ? "Deleted shipment" : "Updated shipment", "Shipments"],
     [/\/shipments$/, "Registered shipment", "Shipments"],
     [/\/containers\/:id\/arrive-at-port$/, "Marked container at port", "Containers"],

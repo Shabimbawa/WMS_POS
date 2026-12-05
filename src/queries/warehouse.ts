@@ -49,6 +49,7 @@ import type {
   VarianceParams,
   OpenContainerNumber,
   MarkShipmentContainersPaidResult,
+  MarkShipmentContainersUnpaidResult,
 } from "./types";
 
 export async function getSuppliers(
@@ -264,6 +265,19 @@ export async function markShipmentContainersPaid({
   containerIds: string[];
 }): Promise<MarkShipmentContainersPaidResult> {
   return apiRequest<MarkShipmentContainersPaidResult>(`/shipments/${shipmentId}/soa/mark-paid`, {
+    method: "POST",
+    body: JSON.stringify({ containerIds }),
+  });
+}
+
+export async function markShipmentContainersUnpaid({
+  shipmentId,
+  containerIds,
+}: {
+  shipmentId: string;
+  containerIds: string[];
+}): Promise<MarkShipmentContainersUnpaidResult> {
+  return apiRequest<MarkShipmentContainersUnpaidResult>(`/shipments/${shipmentId}/soa/mark-unpaid`, {
     method: "POST",
     body: JSON.stringify({ containerIds }),
   });

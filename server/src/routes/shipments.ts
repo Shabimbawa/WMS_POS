@@ -656,6 +656,50 @@ export async function shipmentRoutes(app: FastifyInstance): Promise<void> {
     });
   });
 
+  app.post("/shipments/:id/soa/mark-unpaid", warehouseOnly, async (request) => {
+    const { id } = idParams.parse(request.params);
+    const { containerIds } = markSoaPaidBody.parse(request.body);
+
+    return db.transaction(async (tx) => {
+      const [shipment] = await tx
+        .select({ id: shipments.id })
+        .from(shipments)
+        .where(eq(shipments.id, id))
+        .limit(1);
+      if (!shipment) throw new ApiError(404, "SHIPMENT_NOT_FOUND", "Shipment not found");
+
+      const selected = await tx
+        .select({ id: containers.id, paidAt: containers.soaPaidAt })
+        .from(containers)
+        .where(and(eq(containers.shipmentId, id), inArray(containers.id, containerIds)))
+        .orderBy(asc(containers.id))
+        .for("update");
+      if (selected.length !== containerIds.length) {
+        throw new ApiError(400, "CONTAINER_NOT_ON_SHIPMENT", "One or more selected containers do not belong to this shipment");
+      }
+
+      const newlyUnpaidIds = selected.filter((container) => container.paidAt).map((container) => container.id);
+      if (newlyUnpaidIds.length) {
+        await tx
+          .update(containers)
+          .set({ soaPaidAt: null, soaPaidBy: null, updatedAt: new Date() })
+          .where(inArray(containers.id, newlyUnpaidIds));
+      }
+
+      (request as typeof request & { body: unknown }).body = {
+        shipmentId: id,
+        containerIds,
+        newlyUnpaidIds,
+        alreadyUnpaidIds: selected.filter((container) => !container.paidAt).map((container) => container.id),
+      };
+      return {
+        shipment_id: id,
+        container_ids: containerIds,
+        newly_unpaid_ids: newlyUnpaidIds,
+      };
+    });
+  });
+
   app.post("/shipments", warehouseOnly, async (request, reply) => {
     const input = shipmentBody.parse(request.body);
 

@@ -38,6 +38,7 @@ import {
   getPortPullOuts,
   getOpenContainerNumbers,
   markShipmentContainersPaid,
+  markShipmentContainersUnpaid,
   getStockLog,
   getStockStatus,
   restoreShipment,
@@ -611,6 +612,14 @@ export function useMarkShipmentContainersPaid() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: markShipmentContainersPaid,
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.notebooks }),
+  });
+}
+
+export function useMarkShipmentContainersUnpaid() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: markShipmentContainersUnpaid,
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.notebooks }),
   });
 }

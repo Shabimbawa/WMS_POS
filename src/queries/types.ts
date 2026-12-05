@@ -208,6 +208,12 @@ export interface MarkShipmentContainersPaidResult {
   newly_paid_ids: string[];
 }
 
+export interface MarkShipmentContainersUnpaidResult {
+  shipment_id: string;
+  container_ids: string[];
+  newly_unpaid_ids: string[];
+}
+
 /** GET /containers — one container in the chosen status, with its shipment. */
 export type ContainerListRow = ShipmentRow["container"][number] & {
   shipment: Pick<ShipmentRow, "id" | "date_list_received" | "reference" | "archived_at" | "supplier">;
