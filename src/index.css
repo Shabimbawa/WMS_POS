@@ -89,6 +89,47 @@ body {
 
 /* ---- Application top bar ---- */
 
+.testing-site-notice {
+  min-height: 34px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 24px;
+  border-bottom: 1px solid #8f1713;
+  background: #b42318;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.testing-site-notice strong { font-weight: 700; }
+.testing-site-notice .anticon { flex: 0 0 auto; color: #fff; font-size: 14px; }
+
+.app-managed-footer {
+  min-height: 30px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--shell-border);
+  background: var(--color-chrome);
+  color: var(--shell-text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: .02em;
+}
+
+.app-managed-footer a { color: var(--shell-text); font-weight: 600; text-decoration: none; }
+.app-managed-footer a:hover { color: var(--brand); text-decoration: underline; }
+.app-managed-footer a:focus-visible { border-radius: 2px; outline: 2px solid var(--brand); outline-offset: 2px; }
+
 .app-topbar {
   height: 64px;
   padding: 0 24px;
@@ -197,6 +238,7 @@ body {
 }
 
 @media (max-width: 720px) {
+  .testing-site-notice { align-items: flex-start; padding: 7px 12px; text-align: left; }
   .app-topbar { padding: 0 14px; }
   .topbar-account,
   .topbar-divider,

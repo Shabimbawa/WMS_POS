@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Flex, Layout, Spin } from 'antd'
+import { InfoCircleOutlined } from '@ant-design/icons'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Sidebar } from '../sidebar/sidebar'
 import { Topbar } from '../topbar/topbar'
@@ -46,6 +47,10 @@ export function AppLayout() {
 
   return (
     <Layout style={{ height: '100vh' }}>
+      <div className="testing-site-notice" role="note" aria-label="Testing site notice">
+        <InfoCircleOutlined aria-hidden="true" />
+        <span><strong>Testing site only.</strong> This hosted website is for client review. All test data will be deleted and will not be transferred to the final system. The completed system will run locally at the warehouse without online hosting.</span>
+      </div>
       <Header style={{ padding: 0, backgroundColor: 'var(--color-chrome)' }}>
         <Topbar />
       </Header>
@@ -65,6 +70,9 @@ export function AppLayout() {
           <Outlet />
         </Content>
       </Layout>
+      <footer className="app-managed-footer">
+        Managed by <a href="https://redantech.com/" target="_blank" rel="noopener noreferrer">Redan Technologies</a>
+      </footer>
     </Layout>
   )
 }
